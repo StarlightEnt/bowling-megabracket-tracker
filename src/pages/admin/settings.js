@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import Layout from "../../components/Layout/Layout";
 import { adminPageProps } from "../../utils/adminAuth.js";
+import { useSettings } from "../../utils/useSettings.js";
 
 const PRESET_COLORS = [
   "#f59e0b", "#ef4444", "#10b981", "#3b82f6",
@@ -8,7 +9,8 @@ const PRESET_COLORS = [
 ];
 
 export default function AdminSettings() {
-  const [form, setForm] = useState({
+  const { settings: current, setSettings } = useSettings();
+  const [form, setForm] = useState(() => ({
     tournament_name: "",
     tournament_tagline: "",
     tournament_date: "",
@@ -16,9 +18,10 @@ export default function AdminSettings() {
     tournament_welcome: "",
     tournament_logo_url: "",
     primary_color: "#f59e0b",
-  });
+    ...current,
+  }));
   const [logoFile, setLogoFile] = useState(null);
-  const [logoPreview, setLogoPreview] = useState(null);
+  const [logoPreview, setLogoPreview] = useState(current.tournament_logo_url || null);
   const [msg, setMsg] = useState(null);
   const [loading, setLoading] = useState(false);
   const fileRef = useRef();
@@ -58,7 +61,7 @@ export default function AdminSettings() {
     if (res.ok) {
       setMsg({ type: "success", text: "Settings saved!" });
       // Apply new color immediately
-      document.documentElement.style.setProperty("--color-amber", form.primary_color);
+      setSettings((prev) => ({ ...prev, ...form, tournament_logo_url: logoPreview || "" }));
     } else {
       setMsg({ type: "error", text: "Failed to save settings" });
     }
