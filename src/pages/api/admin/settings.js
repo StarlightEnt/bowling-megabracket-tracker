@@ -1,5 +1,5 @@
 import { query } from "../../../utils/db.js";
-import { requireAdmin } from "../../../utils/session.js";
+import { requireAdmin } from "../../../utils/adminAuth.js";
 import formidable from "formidable";
 import fs from "fs";
 import path from "path";
@@ -15,7 +15,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
-    if (!requireAdmin(req, res)) return;
+    if (!(await requireAdmin(req, res))) return;
 
     const form = formidable({ maxFileSize: 2 * 1024 * 1024 });
     const [fields, files] = await form.parse(req);

@@ -2,7 +2,7 @@ import formidable from "formidable";
 import fs from "fs";
 import { parse } from "csv-parse/sync";
 import { query } from "../../../utils/db.js";
-import { requireAdmin } from "../../../utils/session.js";
+import { requireAdmin } from "../../../utils/adminAuth.js";
 import {
   validateColumns,
   pivotRowsByBowler,
@@ -126,7 +126,7 @@ async function computeBracketResults(gameNumber) {
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
-  if (!requireAdmin(req, res)) return;
+  if (!(await requireAdmin(req, res))) return;
 
   const form = formidable({ maxFileSize: 5 * 1024 * 1024 });
   const [fields, files] = await form.parse(req);

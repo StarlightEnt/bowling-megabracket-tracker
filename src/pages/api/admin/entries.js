@@ -1,5 +1,5 @@
 import { query, positionToQuadrant } from "../../../utils/db.js";
-import { requireAdmin } from "../../../utils/session.js";
+import { requireAdmin } from "../../../utils/adminAuth.js";
 
 export default async function handler(req, res) {
   if (req.method === "GET") {
@@ -19,7 +19,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
-    if (!requireAdmin(req, res)) return;
+    if (!(await requireAdmin(req, res))) return;
     // Assign a bowler to a specific position (chip draw result)
     const { bracket_id, bowler_id, position } = req.body || {};
     if (!bracket_id || !bowler_id || !position) {
@@ -53,7 +53,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "DELETE") {
-    if (!requireAdmin(req, res)) return;
+    if (!(await requireAdmin(req, res))) return;
     const { id } = req.query;
     if (!id) return res.status(400).json({ error: "id required" });
     await query("DELETE FROM entries WHERE id = $1", [id]);

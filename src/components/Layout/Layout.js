@@ -7,7 +7,15 @@ export default function Layout({ children, isAdmin = false }) {
   const { settings } = useSettings();
 
   const handleLogout = async () => {
-    await fetch("/api/admin/auth", { method: "DELETE" });
+    // Clear both kinds of sign-in; one failing must not block the other.
+    await Promise.allSettled([
+      fetch("/api/admin/auth", { method: "DELETE" }),
+      fetch("/api/auth/sign-out", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      }),
+    ]);
     router.push("/admin/login");
   };
 

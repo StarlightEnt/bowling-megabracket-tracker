@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import Layout from "../../components/Layout/Layout";
-import { getAdminSession } from "../../utils/session.js";
+import { adminPageProps } from "../../utils/adminAuth.js";
 
 export default function AdminBrackets() {
   const [brackets, setBrackets] = useState([]);
@@ -157,8 +157,4 @@ export default function AdminBrackets() {
   );
 }
 
-export const getServerSideProps = async ({ req }) => {
-  const session = getAdminSession(req.headers.cookie || "");
-  if (!session) return { redirect: { destination: "/admin/login", permanent: false } };
-  return { props: {} };
-};
+export const getServerSideProps = async ({ req }) => adminPageProps(req);

@@ -1,5 +1,5 @@
 import { query } from "../../../utils/db.js";
-import { requireAdmin } from "../../../utils/session.js";
+import { requireAdmin } from "../../../utils/adminAuth.js";
 
 export default async function handler(req, res) {
   if (req.method === "GET") {
@@ -10,7 +10,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
-    if (!requireAdmin(req, res)) return;
+    if (!(await requireAdmin(req, res))) return;
     const { name, bracket_type } = req.body || {};
     if (!name || !bracket_type) {
       return res.status(400).json({ error: "name and bracket_type required" });
@@ -38,7 +38,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "DELETE") {
-    if (!requireAdmin(req, res)) return;
+    if (!(await requireAdmin(req, res))) return;
     const { id } = req.query;
     if (!id) return res.status(400).json({ error: "id required" });
     await query("DELETE FROM brackets WHERE id = $1", [id]);
@@ -46,7 +46,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "PATCH") {
-    if (!requireAdmin(req, res)) return;
+    if (!(await requireAdmin(req, res))) return;
     const { id } = req.query;
     const { status, current_game } = req.body || {};
     if (!id) return res.status(400).json({ error: "id required" });

@@ -1,5 +1,5 @@
 import { query, positionToQuadrant } from "../../../utils/db.js";
-import { requireAdmin } from "../../../utils/session.js";
+import { requireAdmin } from "../../../utils/adminAuth.js";
 
 /**
  * Auto-assign bowlers randomly to open slots in a bracket.
@@ -8,7 +8,7 @@ import { requireAdmin } from "../../../utils/session.js";
  */
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
-  if (!requireAdmin(req, res)) return;
+  if (!(await requireAdmin(req, res))) return;
 
   const { bracket_id } = req.body || {};
   if (!bracket_id) return res.status(400).json({ error: "bracket_id required" });

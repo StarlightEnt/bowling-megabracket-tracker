@@ -1,14 +1,24 @@
-import { neon } from "@neondatabase/serverless";
+import pg from "pg";
 
-const getDb = () => neon(process.env.DATABASE_URL);
+let pool;
+
+// One shared pool per server instance. Standard Postgres driver, so the app
+// runs against Neon or any other Postgres server.
+export function getPool() {
+  if (!pool) {
+    pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+    // An idle connection dropped by the server must not crash the process.
+    pool.on("error", (err) => console.error("Database pool error:", err.message));
+  }
+  return pool;
+}
 
 /**
  * Generic query helper matching the pattern from the original portal.
  * Returns { rows } for consistency.
  */
 export async function query(text, params = []) {
-  const sql = getDb();
-  const rows = await sql(text, params);
+  const { rows } = await getPool().query(text, params);
   return { rows };
 }
 

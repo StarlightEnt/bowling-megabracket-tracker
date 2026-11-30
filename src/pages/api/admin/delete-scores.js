@@ -1,9 +1,9 @@
 import { query } from "../../../utils/db.js";
-import { requireAdmin } from "../../../utils/session.js";
+import { requireAdmin } from "../../../utils/adminAuth.js";
 
 export default async function handler(req, res) {
   if (req.method !== "DELETE") return res.status(405).json({ error: "Method not allowed" });
-  if (!requireAdmin(req, res)) return;
+  if (!(await requireAdmin(req, res))) return;
 
   const { game_number } = req.body || {};
 

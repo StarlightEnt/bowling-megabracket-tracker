@@ -2,13 +2,13 @@ import formidable from "formidable";
 import fs from "fs";
 import { XMLParser } from "fast-xml-parser";
 import { query, calcHandicap } from "../../../utils/db.js";
-import { requireAdmin } from "../../../utils/session.js";
+import { requireAdmin } from "../../../utils/adminAuth.js";
 
 export const config = { api: { bodyParser: false } };
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
-  if (!requireAdmin(req, res)) return;
+  if (!(await requireAdmin(req, res))) return;
 
   const form = formidable({ maxFileSize: 10 * 1024 * 1024 });
   const [, files] = await form.parse(req);

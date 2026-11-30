@@ -1,5 +1,5 @@
 import { query } from "../../../utils/db.js";
-import { requireAdmin } from "../../../utils/session.js";
+import { requireAdmin } from "../../../utils/adminAuth.js";
 
 export default async function handler(req, res) {
   const { bracket_id } = req.query;
@@ -14,7 +14,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
-    if (!requireAdmin(req, res)) return;
+    if (!(await requireAdmin(req, res))) return;
     const { bracket_id: bid, place, label, amount } = req.body || {};
     if (!bid || !place || !label || amount === undefined) {
       return res.status(400).json({ error: "bracket_id, place, label, amount required" });
@@ -30,7 +30,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "DELETE") {
-    if (!requireAdmin(req, res)) return;
+    if (!(await requireAdmin(req, res))) return;
     const { id } = req.query;
     if (!id) return res.status(400).json({ error: "id required" });
     await query("DELETE FROM bracket_prizes WHERE id = $1", [id]);

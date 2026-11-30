@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import Layout from "../../components/Layout/Layout";
-import { getAdminSession } from "../../utils/session.js";
+import { adminPageProps } from "../../utils/adminAuth.js";
 
 const PRESET_COLORS = [
   "#f59e0b", "#ef4444", "#10b981", "#3b82f6",
@@ -212,8 +212,4 @@ export default function AdminSettings() {
   );
 }
 
-export const getServerSideProps = async ({ req }) => {
-  const session = getAdminSession(req.headers.cookie || "");
-  if (!session) return { redirect: { destination: "/admin/login", permanent: false } };
-  return { props: {} };
-};
+export const getServerSideProps = async ({ req }) => adminPageProps(req);

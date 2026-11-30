@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import Layout from "../../components/Layout/Layout";
-import { getAdminSession } from "../../utils/session.js";
+import { adminPageProps } from "../../utils/adminAuth.js";
 
 const QUADRANT_RANGES = {
   1: { start: 1,  end: 16,  label: "Q1 (1–16)"  },
@@ -300,8 +300,4 @@ export default function AdminChipDraw() {
   );
 }
 
-export const getServerSideProps = async ({ req }) => {
-  const session = getAdminSession(req.headers.cookie || "");
-  if (!session) return { redirect: { destination: "/admin/login", permanent: false } };
-  return { props: {} };
-};
+export const getServerSideProps = async ({ req }) => adminPageProps(req);

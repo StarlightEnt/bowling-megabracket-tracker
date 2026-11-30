@@ -1,31 +1,46 @@
 import { useState } from "react";
 import { useRouter } from "next/router";
 import Layout from "../../components/Layout/Layout";
-import { parseCookies, getAdminSession } from "../../utils/session.js";
+import { getAdmin, getSignedInUser } from "../../utils/adminAuth.js";
+import { isGoogleConfigured } from "../../utils/auth.js";
 
-export default function AdminLogin() {
+const postJson = (url, body) =>
+  fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+export default function AdminLogin({ googleReady, deniedEmail }) {
   const router = useRouter();
-  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const signInWithGoogle = async () => {
     setLoading(true);
     setError("");
-    const res = await fetch("/api/admin/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
-    });
-    if (res.ok) {
-      router.push("/admin/dashboard");
-    } else {
+    try {
+      const res = await postJson("/api/auth/sign-in/social", {
+        provider: "google",
+        callbackURL: "/admin/dashboard",
+        errorCallbackURL: "/admin/login",
+      });
       const data = await res.json();
-      setError(data.error || "Login failed");
+      if (!res.ok || !data.url) throw new Error(data.message || data.error);
+      window.location.assign(data.url);
+    } catch (err) {
+      setError(err.message || "Google sign-in is unavailable");
       setLoading(false);
     }
   };
+
+  const signOut = async () => {
+    await postJson("/api/auth/sign-out", {});
+    router.replace("/admin/login");
+  };
+
+  const message =
+    error || (router.query.error ? "Google sign-in did not complete. Please try again." : "");
 
   return (
     <Layout>
@@ -34,22 +49,32 @@ export default function AdminLogin() {
           Admin <span>Login</span>
         </h1>
         <div className="card" style={{ marginTop: "1.5rem" }}>
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label>Admin Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
-                autoFocus
-              />
-            </div>
-            {error && <div className="alert alert-error">{error}</div>}
-            <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: "100%" }}>
-              {loading ? "Logging in..." : "Log In"}
-            </button>
-          </form>
+          {deniedEmail ? (
+            <>
+              <div className="alert alert-error">
+                {deniedEmail} is not approved for admin access.
+              </div>
+              <button className="btn btn-primary" onClick={signOut} style={{ width: "100%" }}>
+                Sign out and use another account
+              </button>
+            </>
+          ) : (
+            <>
+              {message && <div className="alert alert-error">{message}</div>}
+              {googleReady ? (
+                <button
+                  className="btn btn-primary"
+                  onClick={signInWithGoogle}
+                  disabled={loading}
+                  style={{ width: "100%" }}
+                >
+                  {loading ? "Opening Google..." : "Sign in with Google"}
+                </button>
+              ) : (
+                <div className="alert alert-error">Google sign-in is not configured.</div>
+              )}
+            </>
+          )}
         </div>
       </div>
     </Layout>
@@ -57,9 +82,9 @@ export default function AdminLogin() {
 }
 
 export const getServerSideProps = async ({ req }) => {
-  const session = getAdminSession(req.headers.cookie || "");
-  if (session) {
+  if (await getAdmin(req)) {
     return { redirect: { destination: "/admin/dashboard", permanent: false } };
   }
-  return { props: {} };
+  const user = await getSignedInUser(req);
+  return { props: { googleReady: isGoogleConfigured(), deniedEmail: user?.email ?? null } };
 };

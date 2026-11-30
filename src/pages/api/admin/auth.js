@@ -5,10 +5,13 @@ import {
   buildExpiredCookie,
   COOKIE_ADMIN,
   SESSION_TTL_MS,
+  isBackdoorEnabled,
 } from "../../../utils/session.js";
+import { startAttempt, finishAttempt } from "../../../utils/loginLimit.js";
 
 export default async function handler(req, res) {
   if (req.method === "POST") {
+    if (!isBackdoorEnabled()) return res.status(404).json({ error: "Not found" });
     const { password } = req.body || {};
     if (!password) return res.status(400).json({ error: "Password required" });
 
@@ -23,7 +26,13 @@ export default async function handler(req, res) {
       hash = "$" + hash.replace(/:/g, (m) => { count++; return count <= 2 ? "$" : m; });
     }
 
-    const valid = await bcrypt.compare(password, hash);
+    const attempt = await startAttempt(req);
+    if (attempt.blocked) {
+      return res.status(429).json({ error: "Too many attempts. Try again in 15 minutes." });
+    }
+
+    const valid = await bcrypt.compare(String(password), hash);
+    await finishAttempt(attempt.id, valid ? "success" : "failed");
     if (!valid) return res.status(401).json({ error: "Invalid password" });
 
     const token = buildSessionToken();

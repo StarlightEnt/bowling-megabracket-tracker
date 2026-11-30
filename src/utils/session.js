@@ -25,7 +25,10 @@ const verifyToken = (token) => {
     const [data, sig] = token.split(".");
     const secret = getSecret();
     const expected = crypto.createHmac("sha256", secret).update(data).digest("base64url");
-    if (expected !== sig) return null;
+    if (
+      expected.length !== sig.length ||
+      !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig))
+    ) return null;
     const payload = JSON.parse(base64UrlDecode(data));
     if (payload.exp && Date.now() > payload.exp) return null;
     return payload;
@@ -46,7 +49,11 @@ const parseCookies = (cookieHeader = "") =>
     return acc;
   }, {});
 
-const getAdminSession = (cookieHeader = "") => {
+// The backdoor is off unless explicitly switched on.
+const isBackdoorEnabled = () => process.env.ADMIN_BACKDOOR_ENABLED === "true";
+
+const getBackdoorSession = (cookieHeader = "") => {
+  if (!isBackdoorEnabled()) return null;
   const cookies = parseCookies(cookieHeader);
   const token = cookies[COOKIE_ADMIN];
   const payload = verifyToken(token);
@@ -64,24 +71,14 @@ const buildCookieString = (name, value, maxAgeSeconds) => {
 
 const buildExpiredCookie = (name) => buildCookieString(name, "", 0);
 
-// Middleware: require admin session on API routes
-const requireAdmin = (req, res) => {
-  const session = getAdminSession(req.headers.cookie || "");
-  if (!session) {
-    res.status(401).json({ error: "Unauthorized" });
-    return null;
-  }
-  return session;
-};
-
 export {
   COOKIE_ADMIN,
   SESSION_TTL_MS,
   buildSessionToken,
   verifyToken,
   parseCookies,
-  getAdminSession,
+  isBackdoorEnabled,
+  getBackdoorSession,
   buildCookieString,
   buildExpiredCookie,
-  requireAdmin,
 };
