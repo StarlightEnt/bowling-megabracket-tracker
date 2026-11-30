@@ -1,7 +1,7 @@
 # Bowling MegaBracket Tracker — Project Context
 
 ## Live App
-- **URL:** https://bowling-bracket-tracker.vercel.app
+- **URL:** https://megabrackets.goldengateclassic.org (alternate: https://bowling-megabracket-tracker.vercel.app)
 - **GitHub:** StarlightEnt/bowling-megabracket-tracker
 - **Stack:** Next.js 14, PostgreSQL (Neon), Vercel
 
@@ -47,7 +47,7 @@ Tournament bracket tracker for the **San Francisco Golden Gate Classic Invitatio
 
 `start-dev.ps1` is gitignored and sets env vars directly:
 ```powershell
-$env:ADMIN_PASSWORD_HASH = '2b:10:KZ3h...'   # BowlingFishBalls, colon-encoded
+$env:ADMIN_PASSWORD_HASH = '<your colon-encoded hash>'
 $env:ADMIN_SESSION_SECRET = '...'
 $env:DATABASE_URL = 'postgresql://...'
 npm run dev
