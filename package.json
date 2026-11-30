@@ -1,5 +1,5 @@
 {
-  "name": "bowling-bracket-tracker",
+  "name": "bowling-megabracket-tracker",
   "version": "1.0.0",
   "description": "Standalone bowling tournament bracket tracker — supports scratch and handicap brackets, live public display, CSV score imports.",
   "author": "",

@@ -1,5 +1,5 @@
 -- ============================================================
--- Bowling Bracket Tracker — Database Schema
+-- Bowling MegaBracket Tracker — Database Schema
 -- Vercel Postgres (PostgreSQL)
 -- ============================================================
 

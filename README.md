@@ -1,4 +1,4 @@
-# 🎳 Bowling Bracket Tracker
+# 🎳 Bowling MegaBracket Tracker
 
 A standalone Next.js web app for running bowling tournament brackets — supports scratch and handicap brackets, live public display, and CSV score imports. Built to be cloned and deployed by any tournament admin.
 
@@ -30,8 +30,8 @@ A standalone Next.js web app for running bowling tournament brackets — support
 ### 1. Clone the repo
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/bowling-bracket-tracker.git
-cd bowling-bracket-tracker
+git clone https://github.com/YOUR_USERNAME/bowling-megabracket-tracker.git
+cd bowling-megabracket-tracker
 npm install
 ```
 

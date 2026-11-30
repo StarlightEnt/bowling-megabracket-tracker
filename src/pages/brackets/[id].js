@@ -112,7 +112,7 @@ export default function BracketPage() {
 
   return (
     <>
-      <Head><title>{bracket.name} — Bracket Tracker</title></Head>
+      <Head><title>{bracket.name} — MegaBracket Tracker</title></Head>
       <div style={{
         background: "#0a0c0f", width: "100vw", height: "100vh", overflow: "hidden",
         display: "flex", flexDirection: "column",
@@ -143,7 +143,7 @@ export default function BracketPage() {
                 <span style={{ fontSize: "1.2rem" }}>🎳</span>
               )}
               <span style={{ fontSize: "1.1rem", fontWeight: 800, color: settings.primary_color || "#f59e0b", letterSpacing: "0.05em", textTransform: "uppercase" }}>
-                {settings.tournament_name || "Bracket Tracker"}
+                {settings.tournament_name || "MegaBracket Tracker"}
               </span>
               <span style={{ fontSize: "0.8rem", color: "#64748b" }}>·</span>
               <span style={{ fontSize: "1.5rem", fontWeight: 800, color: settings.primary_color || "#f59e0b", letterSpacing: "0.05em", textTransform: "uppercase" }}>

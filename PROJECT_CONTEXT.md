@@ -2,7 +2,7 @@
 
 ## Live App
 - **URL:** https://bowling-bracket-tracker.vercel.app
-- **GitHub:** StarlightEnt/bowling-bracket-tracker
+- **GitHub:** StarlightEnt/bowling-megabracket-tracker
 - **Stack:** Next.js 14, PostgreSQL (Neon), Vercel
 
 ## What This App Does
@@ -140,8 +140,8 @@ For anyone setting up this app from scratch:
 ### Steps
 1. **Clone the repo**
    ```powershell
-   git clone https://github.com/StarlightEnt/bowling-bracket-tracker.git
-   cd bowling-bracket-tracker
+   git clone https://github.com/StarlightEnt/bowling-megabracket-tracker.git
+   cd bowling-megabracket-tracker
    npm install
    ```
 
