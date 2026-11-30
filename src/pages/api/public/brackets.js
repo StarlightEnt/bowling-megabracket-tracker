@@ -42,12 +42,21 @@ export default async function handler(req, res) {
     }
 
     // Matchup results
-    const { rows: matchups } = await query(
-      `SELECT game_number, positions, winner_position
+    const { rows: results } = await query(
+      `SELECT game_number, positions, winner_position, winner_positions
        FROM matchup_results
        WHERE bracket_id = $1
        ORDER BY game_number ASC`,
       [bracket_id]
+    );
+
+    // One item per winner: a tied matchup sends more than one position forward
+    const matchups = results.flatMap(({ game_number, positions, winner_position, winner_positions }) =>
+      (winner_positions ?? [winner_position]).map((position) => ({
+        game_number,
+        positions,
+        winner_position: position,
+      }))
     );
 
     // Build effective scores per entry per game
@@ -62,7 +71,8 @@ export default async function handler(req, res) {
       const rawByGame = scoreMap[e.bowler_id] || {};
       const effectiveByGame = {};
       for (const [game, raw] of Object.entries(rawByGame)) {
-        effectiveByGame[game] = handicap ? raw + e.handicap : raw;
+        // A zero means the bowler did not bowl, so no handicap is added
+        effectiveByGame[game] = handicap && raw > 0 ? raw + e.handicap : raw;
       }
       return { ...e, rawByGame, effectiveByGame };
     });

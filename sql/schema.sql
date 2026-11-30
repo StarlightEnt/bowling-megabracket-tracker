@@ -57,10 +57,13 @@ CREATE TABLE IF NOT EXISTS matchup_results (
   game_number     INTEGER NOT NULL CHECK (game_number BETWEEN 1 AND 6),
   -- The positions involved in this matchup (stored as sorted CSV: "1,2" or "1,2,3")
   positions       TEXT NOT NULL,
-  winner_position INTEGER,   -- NULL until scores are in; set to winning position
+  winner_position INTEGER,   -- NULL until scores are in; first winning position
+  winner_positions INTEGER[], -- every winning position (more than one when tied)
   calculated_at   TIMESTAMPTZ,
   UNIQUE (bracket_id, game_number, positions)
 );
+
+ALTER TABLE matchup_results ADD COLUMN IF NOT EXISTS winner_positions INTEGER[];
 
 -- Admin sessions
 CREATE TABLE IF NOT EXISTS admin_sessions (

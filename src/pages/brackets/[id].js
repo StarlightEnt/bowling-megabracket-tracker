@@ -3,6 +3,7 @@ import { useRouter } from "next/router";
 import Head from "next/head";
 import Link from "next/link";
 import { useSettings } from "../../utils/useSettings.js";
+import { computePlacements } from "../../utils/placements.js";
 
 const ROUND_LABELS = ["Gm 1", "Gm 2", "Gm 3", "Gm 4", "Gm 5", "Gm 6"];
 const TOTAL_GAMES = 6;
@@ -16,6 +17,7 @@ const USABLE_H = DISPLAY_H - HEADER_H - PADDING * 2;
 const ROUND_LABEL_H = 24;
 const BRACKET_H = USABLE_H - ROUND_LABEL_H;
 const SLOT_H = 24;
+const STACK_GAP = 2;       // space between cells when tied bowlers share a slot
 const STUB_LEN = 10;       // length of stub lines on each side of a cell
 const CENTER_W = 180;      // championship column width
 const POS_W = 24;          // position number width outside bracket
@@ -30,6 +32,17 @@ const SLOT_SPACING = BRACKET_H / 32;
 
 // Y center of a half-bracket slot by its 0-based index (0-31)
 const slotCenterY = (idx) => ROUND_LABEL_H + (idx + 0.5) * SLOT_SPACING;
+
+// Vertical centers for `count` cells stacked around a slot's center line
+const stackCenters = (centerY, count) =>
+  Array.from({ length: count }, (_, i) => centerY + (i - (count - 1) / 2) * (SLOT_H + STACK_GAP));
+
+// "$150" or "$133.33"
+const money = (amount) =>
+  `$${Number(amount).toLocaleString(undefined, {
+    minimumFractionDigits: Number.isInteger(Number(amount)) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
 
 // X position of a column by colIdx (0=outermost, 4=innermost toward center)
 const colX = (colsX, colIdx) => colsX + colIdx * (COL_W + COL_GAP);
@@ -86,7 +99,7 @@ export default function BracketPage() {
     if (!e) return null;
     const raw = e.rawByGame?.[game];
     if (raw == null) return null;
-    const hdcp = isHdcp ? (e.handicap || 0) : 0;
+    const hdcp = isHdcp && raw > 0 ? (e.handicap || 0) : 0; // none if they did not bowl
     return { total: raw + hdcp, hdcp, raw };
   };
 
@@ -105,7 +118,6 @@ export default function BracketPage() {
   const rightFinalists = aliveAfter[5] ? [...aliveAfter[5]].filter(p => p >= 33) : [];
   const allFinalists = [...leftFinalists, ...rightFinalists];
   const finalWinners = winnersOf(allFinalists, 6);
-  const champion = aliveAfter[6]?.size === 1 ? [...aliveAfter[6]][0] : null;
 
   const svgW = DISPLAY_W;
   const svgH = USABLE_H + 4;
@@ -237,7 +249,6 @@ export default function BracketPage() {
               rightFinalists={rightFinalists}
               entryByPos={entryByPos}
               finalWinners={finalWinners}
-              champion={champion}
               xCenter={HALF_W + CENTER_W / 2}
               svgMid={svgW / 2}
               getScore={getScore}
@@ -297,55 +308,54 @@ function BracketHalf({ startPos, side, colsX, posNumX, entryByPos, aliveAfter, w
 
     for (let hi = 0; hi < numCells; hi++) {
       const centerY = getCellCenterY(game, hi);
-      const slotY = centerY - SLOT_H / 2;
-
-      // Determine cell content
+      // Determine who occupies this slot (more than one after a tie)
       const span = Math.pow(2, game - 1);
       const firstSlot = hi * span;
       const positions = Array.from({ length: span }, (_, i) => startPos + firstSlot + i);
 
-      let pos = null;
-      let status = "empty";
-      let name = "";
-      let score = null;
+      let occupants = [];
 
       if (game === 1) {
-        pos = positions[0];
+        const pos = positions[0];
         // Find pair partner (odd/even pairing)
         const pairHi = hi % 2 === 0 ? hi + 1 : hi - 1;
         const pairPos = startPos + pairHi * span;
         const pair = [pos, pairPos].sort((a, b) => a - b);
         const winners = winnersOf(pair, 1);
-        status = winners.length > 0 ? (winners.includes(pos) ? "winner" : "lost") : "pending";
-        name = entryByPos[pos]?.bowler_name || "";
-        score = getScore(pos, 1);
+        const status = winners.length > 0 ? (winners.includes(pos) ? "winner" : "lost") : "pending";
+        occupants = [{ pos, status }];
       } else {
         const priorAlive = aliveAfter[game - 1];
         if (priorAlive) {
-          const alive = positions.filter(p => priorAlive.has(p));
-          if (alive.length === 1) {
-            pos = alive[0];
-            const thisAlive = aliveAfter[game];
-            status = thisAlive ? (thisAlive.has(pos) ? "winner" : "lost") : "pending";
-            name = entryByPos[pos]?.bowler_name || "";
-            score = getScore(pos, game);
-          }
+          const thisAlive = aliveAfter[game];
+          occupants = positions
+            .filter(p => priorAlive.has(p))
+            .map(pos => ({
+              pos,
+              status: thisAlive ? (thisAlive.has(pos) ? "winner" : "lost") : "pending",
+            }));
         }
       }
 
-      const hasContent = pos !== null && name !== "";
+      occupants = occupants
+        .map(o => ({ ...o, name: entryByPos[o.pos]?.bowler_name || "", score: getScore(o.pos, game) }))
+        .filter(o => o.name !== "");
+
+      const cells = occupants.length > 0 ? occupants : [{ pos: null, status: "empty", name: "", score: null }];
+      const centers = stackCenters(centerY, cells.length);
+
       const winnerColor = primaryColor;
       const lostColor = "#2d3748";
       const pendingColor = "#cbd5e1";
       const emptyBorder = "#3d5068";
-      const filledBorder = status === "winner" ? winnerColor : status === "lost" ? "#2a313d" : "#2a3d52";
+      const borderFor = (status) =>
+        status === "winner" ? winnerColor : status === "lost" ? "#2a313d" : "#2a3d52";
 
-      // Cell background
-      els.push(<rect key={`cell-${game}-${hi}`}
-        x={cx} y={slotY} width={COL_W} height={SLOT_H}
-        fill={status === "winner" ? `${primaryColor}1a` : hasContent ? "rgba(16,20,26,0.95)" : "rgba(10,14,20,0.5)"}
-        stroke={hasContent ? filledBorder : emptyBorder}
-        strokeWidth="0.75" rx="2" />);
+      const hasContent = occupants.length > 0;
+      // Connector lines take the winning color if anyone in the slot advanced
+      const filledBorder = borderFor(
+        cells.find(c => c.status === "winner")?.status || cells[0].status
+      );
 
       // OUTER stub (away from center) — not on game 1 far outer edge
       // Left side game 1: no left stub. Right side game 1: no right stub.
@@ -372,18 +382,29 @@ function BracketHalf({ startPos, side, colsX, posNumX, entryByPos, aliveAfter, w
           textAnchor={isRight ? "start" : "end"} dominantBaseline="central"
           fontSize="9" fill="#2d3748"
           fontFamily="'Barlow Condensed',Arial Narrow,Arial" fontWeight="600">
-          {pos || startPos + hi}
+          {startPos + hi}
         </text>);
       }
 
-      // Cell content
-      if (hasContent) {
+      // Cells, drawn over the stubs
+      cells.forEach(({ status, name, score }, k) => {
+        const slotY = centers[k] - SLOT_H / 2;
+        const filled = name !== "";
+
+        els.push(<rect key={`cell-${game}-${hi}-${k}`}
+          x={cx} y={slotY} width={COL_W} height={SLOT_H}
+          fill={status === "winner" ? `${primaryColor}1a` : filled ? "rgba(16,20,26,0.95)" : "rgba(10,14,20,0.5)"}
+          stroke={filled ? borderFor(status) : emptyBorder}
+          strokeWidth="0.75" rx="2" />);
+
+        if (!filled) return;
+
         const nameColor = status === "winner" ? winnerColor : status === "lost" ? lostColor : pendingColor;
         const maxChars = isHdcp ? 14 : 19;
         const dn = name.length > maxChars ? name.slice(0, maxChars - 1) + "…" : name;
-        const nameY = isHdcp && score ? slotY + SLOT_H * 0.35 : centerY;
+        const nameY = isHdcp && score ? slotY + SLOT_H * 0.35 : centers[k];
 
-        els.push(<text key={`name-${game}-${hi}`}
+        els.push(<text key={`name-${game}-${hi}-${k}`}
           x={cx + 5} y={nameY}
           dominantBaseline="central" fontSize="11"
           fill={nameColor}
@@ -394,8 +415,8 @@ function BracketHalf({ startPos, side, colsX, posNumX, entryByPos, aliveAfter, w
         </text>);
 
         if (score) {
-          const scoreY = isHdcp ? slotY + SLOT_H * 0.35 : centerY;
-          els.push(<text key={`score-${game}-${hi}`}
+          const scoreY = isHdcp ? slotY + SLOT_H * 0.35 : centers[k];
+          els.push(<text key={`score-${game}-${hi}-${k}`}
             x={cx + COL_W - 4} y={scoreY}
             textAnchor="end" dominantBaseline="central"
             fontSize="12" fill={status === "winner" ? winnerColor : "#64748b"}
@@ -403,7 +424,7 @@ function BracketHalf({ startPos, side, colsX, posNumX, entryByPos, aliveAfter, w
             {score.total}
           </text>);
           if (isHdcp && score.hdcp > 0) {
-            els.push(<text key={`hdcp-${game}-${hi}`}
+            els.push(<text key={`hdcp-${game}-${hi}-${k}`}
               x={cx + COL_W - 4} y={slotY + SLOT_H * 0.72}
               textAnchor="end" dominantBaseline="central"
               fontSize="8" fill={status === "winner" ? `${primaryColor}80` : "#2d3748"}
@@ -412,7 +433,7 @@ function BracketHalf({ startPos, side, colsX, posNumX, entryByPos, aliveAfter, w
             </text>);
           }
         }
-      }
+      });
     }
 
     // Draw vertical bracket lines BETWEEN pairs of cells in this column
@@ -449,7 +470,7 @@ function BracketHalf({ startPos, side, colsX, posNumX, entryByPos, aliveAfter, w
   return <g>{els}</g>;
 }
 
-function Finals({ leftFinalists, rightFinalists, entryByPos, finalWinners, champion, xCenter, svgMid, getScore, isHdcp, primaryColor = "#f59e0b", logoUrl, prizes = [], bracketName = "", bracketType = "", aliveAfter = {} }) {
+function Finals({ leftFinalists, rightFinalists, entryByPos, finalWinners, xCenter, svgMid, getScore, isHdcp, primaryColor = "#f59e0b", logoUrl, prizes = [], bracketName = "", bracketType = "", aliveAfter = {} }) {
   // Finalist cell dimensions - same as rest of bracket
   const slotW = COL_W;
   const slotH = SLOT_H;
@@ -483,14 +504,11 @@ function Finals({ leftFinalists, rightFinalists, entryByPos, finalWinners, champ
   const leftVertX = leftG5rightEdge + STUB_LEN;   // end of left G5 inner stub
   const rightVertX = rightG5leftEdge - STUB_LEN;  // end of right G5 inner stub
 
-  const leftPos = leftFinalists.length === 1 ? leftFinalists[0] : null;
-  const rightPos = rightFinalists.length === 1 ? rightFinalists[0] : null;
-
-  const renderFinalistCell = (pos, cellX, centerY, stubSide) => {
+  const renderFinalistCell = (pos, cellX, centerY, stubSide, key = stubSide) => {
     const hasContent = pos !== null;
     const entry = hasContent ? entryByPos[pos] : null;
-    const isWinner = hasContent && (finalWinners.includes(pos) || champion === pos);
-    const isLost = hasContent && (finalWinners.length > 0 || champion) && !isWinner;
+    const isWinner = hasContent && finalWinners.includes(pos);
+    const isLost = hasContent && finalWinners.length > 0 && !isWinner;
     const score = hasContent ? getScore(pos, 6) : null;
     const name = entry?.bowler_name || "";
     const borderColor = isWinner ? primaryColor : hasContent ? "#2a3d52" : "#3d5068";
@@ -501,7 +519,7 @@ function Finals({ leftFinalists, rightFinalists, entryByPos, finalWinners, champ
     const stubX2 = stubSide === "left" ? cellX - STUB_LEN : cellX + slotW + STUB_LEN;
 
     return (
-      <g key={`final-${stubSide}`}>
+      <g key={`final-${key}`}>
         <rect x={cellX} y={cellY} width={slotW} height={slotH}
           fill={isWinner ? `${primaryColor}1f` : hasContent ? "rgba(16,20,26,0.95)" : "rgba(10,14,20,0.5)"}
           stroke={borderColor} strokeWidth={isWinner ? "1.5" : "0.75"} rx="2" />
@@ -538,6 +556,14 @@ function Finals({ leftFinalists, rightFinalists, entryByPos, finalWinners, champ
     );
   };
 
+  const renderFinalists = (positions, cellX, centerY, stubSide) => {
+    const list = positions.length > 0 ? positions : [null];
+    const centers = stackCenters(centerY, list.length);
+    return list.map((pos, i) =>
+      renderFinalistCell(pos, cellX, centers[i], stubSide, `${stubSide}-${i}`)
+    );
+  };
+
   const midY = ROUND_LABEL_H + BRACKET_H / 2;
 
   // Layout constants for center column
@@ -563,52 +589,30 @@ function Finals({ leftFinalists, rightFinalists, entryByPos, finalWinners, champ
   // top of Gm2 winner cell for slots 25-26 = midpoint center - SLOT_H/2
   const botBlockTop = ROUND_LABEL_H + ((24 + 0.5) + (25 + 0.5)) / 2 * (BRACKET_H / 32) - SLOT_H / 2;
 
-  // Resolve place finishers:
-  // Only assign place N when fewer than N players are still alive.
-  let currentGame = 0;
-  for (let g = 1; g <= 6; g++) {
-    if (aliveAfter[g] && aliveAfter[g].size > 0) currentGame = g;
-  }
-  const stillAlive = currentGame > 0 ? (aliveAfter[currentGame]?.size || 0) : 64;
+  // Resolve place finishers. Tied bowlers split the money for the places they share.
+  const { placements, sharedWith } = computePlacements({ aliveAfter, getScore, prizes });
 
-  const winnerByPlace = {};
-
-  // Place 1 — champion known when only 1 remains
-  if (champion) winnerByPlace[1] = entryByPos[champion]?.bowler_name;
-
-  // Place 2 — loser of Gm6, only when champion is known
-  if (champion) {
-    const allFin = [...(aliveAfter[5] || new Set())];
-    const runnerUp = allFin.find(p => p !== champion);
-    if (runnerUp) winnerByPlace[2] = entryByPos[runnerUp]?.bowler_name;
-  }
-
-  // Places 3+: only assign place N when stillAlive < N
-  let nextPlace = 3;
-  for (let g = 5; g >= 1 && nextPlace <= prizes.length; g--) {
-    const prevAlive = aliveAfter[g - 1];
-    const thisAlive = aliveAfter[g];
-    if (!prevAlive || !thisAlive) continue;
-
-    const losers = [...prevAlive].filter(p => !thisAlive.has(p));
-    if (losers.length === 0) continue;
-
-    const scored = losers.map(p => {
-      const s = getScore(p, g);
-      return { p, score: s ? s.total : 0 };
-    }).sort((a, b) => b.score - a.score);
-
-    let i = 0;
-    while (i < scored.length && nextPlace <= prizes.length) {
-      if (stillAlive >= nextPlace) { nextPlace++; i++; continue; }
-      const tieScore = scored[i].score;
-      const tieGroup = scored.filter(s => s.score === tieScore);
-      const names = tieGroup.map(s => entryByPos[s.p]?.bowler_name).filter(Boolean);
-      winnerByPlace[nextPlace] = names.join(" / ");
-      nextPlace++;
-      i += tieGroup.length;
+  const prizeView = (prize) => {
+    const group = placements[prize.place];
+    if (group) {
+      const tied = group.positions.length > 1;
+      const text = group.positions.map(p => entryByPos[p]?.bowler_name).filter(Boolean).join(" / ");
+      return {
+        label: tied ? `${prize.label} (tie)` : prize.label,
+        amount: tied ? `${money(group.amountEach)} each` : money(group.amountEach),
+        text,
+      };
     }
-  }
+    const first = sharedWith[prize.place];
+    if (first) {
+      const firstLabel = prizes.find(p => p.place === first)?.label || `place ${first}`;
+      return { label: prize.label, amount: "—", text: `Shared, see ${firstLabel}` };
+    }
+    return { label: prize.label, amount: money(prize.amount), text: null };
+  };
+
+  // Shrink long (tied) name lists so they stay inside the box
+  const fitSize = (text, width, size) => Math.min(size, Math.floor((width - 12) / (text.length * 0.46)));
 
   // Watermark labels — type left of logo, bracket number right
   const typeLabel = bracketType === "handicap" ? "Handicap" : "Scratch";
@@ -626,9 +630,9 @@ function Finals({ leftFinalists, rightFinalists, entryByPos, finalWinners, champ
   return (
     <g>
       {/* Left finalist cell with left stub */}
-      {renderFinalistCell(leftPos, leftCellX, leftCenterY, "left")}
+      {renderFinalists(leftFinalists, leftCellX, leftCenterY, "left")}
       {/* Right finalist cell with right stub */}
-      {renderFinalistCell(rightPos, rightCellX, rightCenterY, "right")}
+      {renderFinalists(rightFinalists, rightCellX, rightCenterY, "right")}
 
       {/* Watermarks — type label left, bracket number right */}
       <text x={leftWaterX} y={waterY} textAnchor="middle" dominantBaseline="middle"
@@ -651,7 +655,7 @@ function Finals({ leftFinalists, rightFinalists, entryByPos, finalWinners, champ
         const boxH = prizeBoxH;
         const rowH = boxH / 2;
         const py = prizeBlockTop + i * (boxH + prizeGap);
-        const winnerName = winnerByPlace[prize.place];
+        const { label, amount, text: winnerName } = prizeView(prize);
         return (
           <g key={prize.place}>
             {/* Outer border */}
@@ -666,19 +670,19 @@ function Finals({ leftFinalists, rightFinalists, entryByPos, finalWinners, champ
               fontSize="15" fontWeight="700" letterSpacing="0.05em"
               fontFamily="'Barlow Condensed',Arial Narrow,Arial"
               fill="#94a3b8">
-              {prize.label}
+              {label}
             </text>
             <text x={boxX + boxW - 12} y={py + rowH / 2}
               dominantBaseline="middle" textAnchor="end"
               fontSize="20" fontWeight="800"
               fontFamily="'Barlow Condensed',Arial Narrow,Arial"
               fill={primaryColor}>
-              ${Number(prize.amount).toLocaleString()}
+              {amount}
             </text>
             {/* Bottom row: winner name centered */}
             <text x={svgMid} y={py + rowH + rowH / 2}
               dominantBaseline="middle" textAnchor="middle"
-              fontSize={winnerName ? "21" : "11"} fontWeight="800"
+              fontSize={winnerName ? fitSize(winnerName, boxW, 21) : "11"} fontWeight="800"
               fontFamily="'Barlow Condensed',Arial Narrow,Arial"
               fill={winnerName ? primaryColor : "#1e3a5f"}>
               {winnerName || "awaiting result"}
@@ -719,7 +723,7 @@ function Finals({ leftFinalists, rightFinalists, entryByPos, finalWinners, champ
         const boxH = botBoxH;
         const rowH = boxH / 2;
         const py = botBlockTop + i * (boxH + botGap);
-        const winnerName = winnerByPlace[prize.place];
+        const { label, amount, text: winnerName } = prizeView(prize);
         return (
           <g key={`bot-${prize.place}`}>
             <rect x={botBoxX} y={py} width={botBoxW} height={boxH}
@@ -731,18 +735,18 @@ function Finals({ leftFinalists, rightFinalists, entryByPos, finalWinners, champ
               fontSize="10" fontWeight="700" letterSpacing="0.05em"
               fontFamily="'Barlow Condensed',Arial Narrow,Arial"
               fill="#94a3b8">
-              {prize.label}
+              {label}
             </text>
             <text x={botBoxX + botBoxW - 10} y={py + rowH / 2}
               dominantBaseline="middle" textAnchor="end"
               fontSize="13" fontWeight="800"
               fontFamily="'Barlow Condensed',Arial Narrow,Arial"
               fill={primaryColor}>
-              ${Number(prize.amount).toLocaleString()}
+              {amount}
             </text>
             <text x={svgMid} y={py + rowH + rowH / 2}
               dominantBaseline="middle" textAnchor="middle"
-              fontSize={winnerName ? "14" : "8"} fontWeight="800"
+              fontSize={winnerName ? fitSize(winnerName, botBoxW, 14) : "8"} fontWeight="800"
               fontFamily="'Barlow Condensed',Arial Narrow,Arial"
               fill={winnerName ? primaryColor : "#1e3a5f"}>
               {winnerName || "awaiting result"}

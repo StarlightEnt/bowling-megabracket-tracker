@@ -34,6 +34,29 @@ export default function AdminScores() {
     fetch("/api/public/brackets").then((r) => r.json()).then((d) => setBrackets(d.brackets || []));
   };
 
+  const [zeroing, setZeroing] = useState(false);
+
+  const enterZeros = async (bowlers) => {
+    const who = bowlers.length === 1 ? bowlers[0].name : `${bowlers.length} bowlers`;
+    const unmatchedNote = result.unmatched?.length
+      ? "\n\nSome names in the file did not match the roster. Check that this score is not listed under a different spelling."
+      : "";
+    if (!confirm(`Enter 0 for ${who} in Game ${result.gameNumber}?${unmatchedNote}`)) return;
+    setZeroing(true);
+    const res = await fetch("/api/admin/zero-scores", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ game_number: result.gameNumber, bowler_ids: bowlers.map((b) => b.id) }),
+    });
+    const data = await res.json();
+    setResult((prev) =>
+      res.ok
+        ? { ...prev, missing: data.missing, zeroed: (prev.zeroed || 0) + data.saved, zeroError: null }
+        : { ...prev, zeroError: data.error }
+    );
+    setZeroing(false);
+  };
+
   const [deleteResult, setDeleteResult] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -126,6 +149,58 @@ export default function AdminScores() {
                 </>
               ) : (
                 result.error
+              )}
+
+              {result.missing?.length > 0 && (
+                <div className="alert alert-error" role="alert" style={{ marginTop: "0.75rem" }}>
+                  <strong style={{ fontSize: "0.85rem" }}>
+                    ⚠ Warning: {result.missing.length} bowler{result.missing.length === 1 ? "" : "s"} still
+                    in a bracket had no Game {result.gameNumber} score
+                  </strong>
+                  <ul style={{ margin: "0.25rem 0 0", paddingLeft: "1.2rem", fontSize: "0.8rem", maxHeight: "12rem", overflowY: "auto" }}>
+                    {result.missing.map((m) => (
+                      <li key={m.id} style={{ marginBottom: "0.3rem" }}>
+                        {m.name} ({m.brackets.join(", ")}){" "}
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ padding: "0.1rem 0.5rem", fontSize: "0.7rem", marginLeft: "0.4rem" }}
+                          disabled={zeroing}
+                          onClick={() => enterZeros([m])}
+                        >
+                          Enter 0
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div style={{ marginTop: "0.25rem", fontSize: "0.8rem" }}>
+                    If a bowler did not bowl, enter 0 (no handicap is added). If their score is
+                    missing or under another name, correct the file or roster and import
+                    Game {result.gameNumber} again before the next game.
+                  </div>
+                  {result.missing.length > 1 && (
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      style={{ marginTop: "0.5rem", width: "100%" }}
+                      disabled={zeroing}
+                      onClick={() => enterZeros(result.missing)}
+                    >
+                      Enter 0 for all {result.missing.length}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {result.zeroed > 0 && (
+                <div style={{ marginTop: "0.5rem", fontSize: "0.85rem" }}>
+                  Zero entered for {result.zeroed} bowler{result.zeroed === 1 ? "" : "s"}.
+                </div>
+              )}
+              {result.zeroError && (
+                <div className="alert alert-error" role="alert" style={{ marginTop: "0.5rem" }}>
+                  {result.zeroError}
+                </div>
               )}
 
               {result.unmatched?.length > 0 && (
