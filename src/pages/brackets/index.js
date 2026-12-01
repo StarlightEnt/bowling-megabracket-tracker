@@ -46,7 +46,7 @@ export default function BracketsPage() {
             {settings.tournament_date && (
               <div>
                 <div style={{ fontSize: "0.7rem", fontFamily: "var(--font-display)", letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--color-text-muted)" }}>Date</div>
-                <div style={{ fontWeight: 600 }}>{new Date(settings.tournament_date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</div>
+                <div style={{ fontWeight: 600 }}>{new Date(settings.tournament_date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}</div>
               </div>
             )}
             {settings.tournament_location && (
