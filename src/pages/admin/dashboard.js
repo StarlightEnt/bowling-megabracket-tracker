@@ -52,6 +52,13 @@ export default function AdminDashboard() {
           color="var(--color-amber)"
         />
         <ActionCard
+          href="/admin/kiosk"
+          icon="🧾"
+          title="Sales Kiosk"
+          description="Sell slots and draw numbers at the MegaBracket table"
+          color="var(--color-amber)"
+        />
+        <ActionCard
           href="/admin/chip-draw"
           icon="🎱"
           title="Chip Draw"

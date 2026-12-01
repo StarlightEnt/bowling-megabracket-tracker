@@ -18,6 +18,7 @@ export default function AdminSettings() {
     tournament_welcome: "",
     tournament_logo_url: "",
     primary_color: "#f59e0b",
+    entry_fee: "10",
     ...current,
   }));
   const [logoFile, setLogoFile] = useState(null);
@@ -63,7 +64,8 @@ export default function AdminSettings() {
       // Apply new color immediately
       setSettings((prev) => ({ ...prev, ...form, tournament_logo_url: logoPreview || "" }));
     } else {
-      setMsg({ type: "error", text: "Failed to save settings" });
+      const data = await res.json().catch(() => ({}));
+      setMsg({ type: "error", text: data.error || "Failed to save settings" });
     }
     setLoading(false);
   };
@@ -98,6 +100,10 @@ export default function AdminSettings() {
                 <label>Location</label>
                 <input value={form.tournament_location} onChange={(e) => setForm({ ...form, tournament_location: e.target.value })} placeholder="San Francisco, CA" />
               </div>
+            </div>
+            <div className="form-group">
+              <label>Entry Fee per Slot ($)</label>
+              <input type="number" min="0" step="0.01" inputMode="decimal" value={form.entry_fee} onChange={(e) => setForm({ ...form, entry_fee: e.target.value })} required />
             </div>
             <div className="form-group">
               <label>Welcome Message (shown on public brackets page)</label>

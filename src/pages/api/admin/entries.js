@@ -1,5 +1,8 @@
 import { query, positionToQuadrant } from "../../../utils/db.js";
 import { requireAdmin } from "../../../utils/adminAuth.js";
+import {
+  SlotError, assertAvailable, lockBrackets, sendError, transaction,
+} from "../../../utils/slots.js";
 
 export default async function handler(req, res) {
   if (req.method === "GET") {
@@ -30,25 +33,23 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "position must be 1–64" });
     }
 
-    // Check slot is open
-    const { rows: existing } = await query(
-      "SELECT id FROM entries WHERE bracket_id = $1 AND position = $2",
-      [bracket_id, pos]
-    );
-    if (existing.length > 0) {
-      return res.status(409).json({ error: `Position ${pos} is already taken` });
-    }
-
-    const quadrant = positionToQuadrant(pos);
     try {
-      const { rows } = await query(
-        `INSERT INTO entries (bracket_id, bowler_id, position, quadrant)
-         VALUES ($1, $2, $3, $4) RETURNING *`,
-        [bracket_id, bowler_id, pos, quadrant]
-      );
-      return res.status(200).json({ entry: rows[0] });
+      const entry = await transaction(async (client) => {
+        const bracketId = Number(bracket_id);
+        const bracket = (await lockBrackets(client, [bracketId])).get(bracketId);
+        if (!bracket) throw new SlotError("That bracket no longer exists.", 404);
+        // Same rules as the sales kiosk: open number, one per bowler per quadrant
+        await assertAvailable(client, { bracket, position: pos, bowlerId: Number(bowler_id) });
+        const { rows } = await client.query(
+          `INSERT INTO entries (bracket_id, bowler_id, position, quadrant)
+           VALUES ($1, $2, $3, $4) RETURNING *`,
+          [bracketId, bowler_id, pos, positionToQuadrant(pos)]
+        );
+        return rows[0];
+      });
+      return res.status(200).json({ entry });
     } catch (err) {
-      return res.status(500).json({ error: err.message });
+      return sendError(res, err);
     }
   }
 

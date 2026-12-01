@@ -11,7 +11,8 @@
     "lint": "next lint",
     "db:migrate": "node scripts/migrate.js",
     "db:migrate-auth": "node scripts/migrate-auth.mjs",
-    "db:migrate-ties": "node scripts/migrate-ties.mjs"
+    "db:migrate-ties": "node scripts/migrate-ties.mjs",
+    "db:migrate-kiosk": "node scripts/migrate-kiosk.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.10.4",

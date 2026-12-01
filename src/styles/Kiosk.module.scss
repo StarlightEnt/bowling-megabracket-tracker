@@ -1,0 +1,83 @@
+// Sized for touch: every control is at least 48px tall
+.kiosk {
+  max-width: 1100px; margin: 0 auto; touch-action: manipulation;
+  :global(.card) { padding: 1rem; margin-bottom: 1rem; }
+  :global(.card-title) { margin-bottom: 0.5rem; padding-bottom: 0.35rem; }
+}
+
+.big { min-height: 52px; min-width: 56px; font-size: 1rem; justify-content: center; }
+.label {
+  font-family: var(--font-display); font-size: 0.8rem; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--color-text-muted); margin: 0.35rem 0;
+}
+.hint { font-size: 0.85rem; color: var(--color-text-muted); }
+
+.bowlerName { font-family: var(--font-display); font-size: 1.6rem; font-weight: 800; margin-right: 0.5rem; }
+.countRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.5rem 0; }
+.count { font-family: var(--font-display); font-size: 2rem; font-weight: 800; min-width: 2.5ch; text-align: center; }
+.total {
+  margin-left: auto; font-family: var(--font-display); font-size: 2rem;
+  font-weight: 800; color: var(--color-amber);
+}
+
+%touch {
+  background: var(--color-surface-2); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius);
+  font-family: var(--font-body); font-size: 1rem; cursor: pointer; min-height: 52px;
+  &:disabled { opacity: 0.35; cursor: not-allowed; }
+}
+
+.stepper { @extend %touch; width: 60px; height: 60px; font-size: 1.8rem; }
+
+.columns { display: grid; grid-template-columns: minmax(260px, 2fr) 3fr; gap: 1rem; align-items: start; }
+// iPad in portrait: picker above the list of slots
+@media (max-width: 860px) {
+  .columns { grid-template-columns: 1fr; }
+  .columns > :nth-child(2) { order: -1; }
+}
+
+.line { display: flex; gap: 0.4rem; margin-bottom: 0.5rem; }
+.lineMain {
+  @extend %touch; flex: 1; display: flex; align-items: center; gap: 0.75rem;
+  text-align: left; padding: 0.4rem 0.75rem;
+}
+.current .lineMain { border-color: var(--color-amber); background: rgba(var(--color-amber-rgb), 0.15); }
+.remove { @extend %touch; width: 52px; }
+.confirm { width: 100%; min-height: 64px; font-size: 1.1rem; justify-content: center; margin-top: 0.5rem; }
+
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0.5rem; }
+.choice {
+  @extend %touch; display: flex; flex-direction: column; align-items: center;
+  gap: 0.1rem; padding: 0.35rem; min-height: 64px;
+  strong { font-family: var(--font-display); font-size: 1.4rem; }
+  small { color: var(--color-text-muted); }
+}
+
+.numbers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+// iPad in landscape: two rows of eight
+@media (min-width: 861px) {
+  .numbers { grid-template-columns: repeat(8, 1fr); }
+}
+.number { @extend %touch; min-height: 64px; font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; }
+
+.choice.selected, .number.selected {
+  border: 2px solid var(--color-amber); background: rgba(var(--color-amber-rgb), 0.25);
+  color: var(--color-amber); opacity: 1;
+}
+.draw { width: 100%; min-height: 52px; justify-content: center; font-size: 1rem; margin-top: 0.6rem; }
+
+// 16px text stops iPad Safari zooming in when a field is tapped
+.search { min-height: 52px; font-size: 1.1rem !important; }
+.bowlerList { max-height: 45vh; overflow-y: auto; margin-top: 0.75rem; display: grid; gap: 0.4rem; }
+.bowlerRow {
+  @extend %touch; display: flex; justify-content: space-between; align-items: center; padding: 0 1rem;
+}
+
+.receipt { font-size: 1.4rem; font-family: var(--font-display); padding-left: 1.2rem; }
+
+.sale {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  padding: 0.75rem 0; border-bottom: 1px solid var(--color-border);
+  &:last-child { border-bottom: none; }
+}
+.voided { opacity: 0.5; }

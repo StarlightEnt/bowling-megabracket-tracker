@@ -27,6 +27,16 @@ export default async function handler(req, res) {
   const takenPositions = new Set(existing.map(e => e.position));
   const takenBowlerIds = new Set(existing.map(e => e.bowler_id));
 
+  // Leave numbers that a sales kiosk is holding
+  const { rows: held } = await query(
+    "SELECT position, bowler_id FROM slot_holds WHERE bracket_id = $1 AND expires_at >= NOW()",
+    [bracket_id]
+  );
+  for (const hold of held) {
+    takenPositions.add(hold.position);
+    takenBowlerIds.add(hold.bowler_id);
+  }
+
   // Open positions (1-64 minus already taken)
   const openPositions = [];
   for (let p = 1; p <= 64; p++) {

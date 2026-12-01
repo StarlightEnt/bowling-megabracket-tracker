@@ -36,7 +36,7 @@ export default async function handler(req, res) {
     const allowedKeys = [
       "tournament_name", "tournament_tagline", "tournament_date",
       "tournament_location", "tournament_welcome", "tournament_logo_url",
-      "primary_color"
+      "primary_color", "entry_fee"
     ];
 
     for (const key of allowedKeys) {
@@ -47,6 +47,11 @@ export default async function handler(req, res) {
 
     // Override logo_url if file was uploaded
     if (logoUrl) updates["tournament_logo_url"] = logoUrl;
+
+    const fee = updates.entry_fee;
+    if (fee !== undefined && !/^\d{1,5}(\.\d{1,2})?$/.test(fee)) {
+      return res.status(400).json({ error: "Entry fee must be a dollar amount, such as 10 or 7.50" });
+    }
 
     // Upsert each setting
     for (const [key, value] of Object.entries(updates)) {
