@@ -68,7 +68,10 @@ a:hover { color: var(--color-amber-light); }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 60px;
+  gap: 1rem;
+  min-height: 60px;
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
   position: sticky;
   top: 0;
   z-index: 100;
@@ -80,11 +83,20 @@ a:hover { color: var(--color-amber-light); }
     letter-spacing: 0.05em;
     color: var(--color-amber);
     text-transform: uppercase;
+    // Logo on the left, name beside it; a long name wraps within its own column
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
   }
+  .app-logo-img { height: 40px; max-width: 160px; object-fit: contain; flex-shrink: 0; }
+  .app-logo-text { min-width: 0; line-height: 1.1; }
 
   .app-nav {
     display: flex;
     gap: 0.25rem;
+    flex-shrink: 0;
+    white-space: nowrap;
     a, button {
       font-family: var(--font-display);
       font-size: 0.85rem;
@@ -437,4 +449,17 @@ input, select, textarea {
   .app-main { padding: 1rem; }
   .bracket-grid { grid-template-columns: repeat(3, minmax(140px, 1fr)); }
   .page-title { font-size: 1.5rem; }
+  .app-header { padding-left: 1rem; padding-right: 1rem; }
+  .app-header .app-logo { font-size: 1.15rem; }
+  .app-header .app-nav a, .app-header .app-nav button { padding: 0.4rem 0.5rem; font-size: 0.8rem; }
+}
+// iPad portrait and smaller: slightly smaller title so long names fit on two lines
+@media (max-width: 900px) {
+  .app-header .app-logo { font-size: 1.2rem; letter-spacing: 0.03em; }
+}
+
+// Phones: the menu drops to its own row under the title
+@media (max-width: 560px) {
+  .app-header { flex-wrap: wrap; }
+  .app-header .app-nav { width: 100%; justify-content: flex-end; }
 }

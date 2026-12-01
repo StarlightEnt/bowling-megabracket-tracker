@@ -2,6 +2,16 @@ import { useRouter } from "next/router";
 import Link from "next/link";
 import { useSettings } from "../../utils/useSettings.js";
 
+// Keeps short words with their neighbors so a long name breaks between phrases
+// ("San Francisco / Golden Gate Classic / Invitational"), never inside one.
+const NBSP = "\u00a0";
+function phraseBreaks(name) {
+  const words = name.trim().split(/\s+/);
+  // A short first word stays with the next word; any other short word stays with the one before it
+  const joinsPrevious = (i) => (i === 1 && words[0].length <= 4) || (i > 1 && words[i].length <= 4);
+  return words.map((word, i) => (i === 0 ? word : (joinsPrevious(i) ? NBSP : " ") + word)).join("");
+}
+
 export default function Layout({ children, isAdmin = false }) {
   const router = useRouter();
   const { settings } = useSettings();
@@ -28,15 +38,11 @@ export default function Layout({ children, isAdmin = false }) {
       <header className="app-header" style={{ borderBottomColor: primaryColor }}>
         <Link href="/" className="app-logo" style={{ color: primaryColor }}>
           {logoUrl ? (
-            <img
-              src={logoUrl}
-              alt={name}
-              style={{ height: 32, maxWidth: 160, objectFit: "contain", verticalAlign: "middle", marginRight: "0.5rem" }}
-            />
+            <img src={logoUrl} alt="" className="app-logo-img" />
           ) : (
-            "🎳"
+            <span aria-hidden="true">🎳</span>
           )}
-          {" "}{name}
+          <span className="app-logo-text">{phraseBreaks(name)}</span>
         </Link>
         <nav className="app-nav">
           <Link
