@@ -162,12 +162,7 @@ export default function BracketPage() {
                 {bracket.name}
               </span>
             </div>
-            <span style={{
-              fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase",
-              padding: "0.2rem 0.5rem", borderRadius: "3px",
-              background: isHdcp ? "rgba(16,185,129,0.2)" : "rgba(59,130,246,0.2)",
-              color: isHdcp ? "#10b981" : "#3b82f6",
-            }}>{bracket.bracket_type}</span>
+            <span className={`badge badge-${bracket.bracket_type}`}>{bracket.bracket_type}</span>
             {bracket.status === "active" && (
               <span style={{ display: "flex", alignItems: "center", gap: "0.3rem", fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.1em", color: "#10b981" }}>
                 <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#10b981", display: "inline-block", animation: "pulse-dot 1.5s infinite" }} />

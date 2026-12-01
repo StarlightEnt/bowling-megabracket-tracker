@@ -18,6 +18,20 @@ const safeColor = (color) =>
     ? color
     : DEFAULT_SETTINGS.primary_color;
 
+// The theme color plus the tint and hover shades derived from it. Computed here
+// (not with CSS color-mix) so that older kiosk and TV browsers can show them.
+function themeCss(color) {
+  let hex = color.slice(1);
+  if (hex.length < 6) hex = [...hex].map((c) => c + c).join("");
+  const rgb = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const light = rgb.map((v) => Math.round(v + (255 - v) * 0.2));
+  return [
+    `--color-amber:${color}`,
+    `--color-amber-rgb:${rgb.join(",")}`,
+    `--color-amber-light:rgb(${light.join(",")})`,
+  ].join(";");
+}
+
 /**
  * Holds the tournament settings for the whole app. `initial` comes from the
  * server, so the first paint already uses the chosen colors, name and logo.
@@ -31,7 +45,7 @@ export function SettingsProvider({ initial, children }) {
     { value: { settings, setSettings } },
     // "html:root" outranks the stylesheet's default regardless of load order
     createElement("style", {
-      dangerouslySetInnerHTML: { __html: `html:root{--color-amber:${color}}` },
+      dangerouslySetInnerHTML: { __html: `html:root{${themeCss(color)}}` },
     }),
     children
   );

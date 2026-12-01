@@ -11,13 +11,16 @@
   --color-border:       #2a313d;
   --color-amber:        #f59e0b;
   --color-amber-light:  #fbbf24;
+  --color-amber-rgb:    245, 158, 11;
   --color-amber-dim:    #92400e;
   --color-scratch:      #3b82f6;
   --color-handicap:     #10b981;
+  --badge-scratch:      #ab5ff7;
+  --badge-handicap:     #3bd8f7;
   --color-danger:       #ef4444;
   --color-text:         #e2e8f0;
   --color-text-muted:   #64748b;
-  --color-winner:       #f59e0b;
+  --color-winner:       var(--color-amber);
   --color-eliminated:   #374151;
 
   --font-display: 'Barlow Condensed', sans-serif;
@@ -237,11 +240,11 @@ input, select, textarea {
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
 
-  &-scratch  { background: rgba(59,130,246,0.2); color: var(--color-scratch); }
-  &-handicap { background: rgba(16,185,129,0.2); color: var(--color-handicap); }
+  &-scratch  { background: rgba(171,95,247,0.2); color: var(--badge-scratch); }
+  &-handicap { background: rgba(59,216,247,0.2); color: var(--badge-handicap); }
   &-setup    { background: rgba(100,116,139,0.2); color: var(--color-text-muted); }
-  &-active   { background: rgba(245,158,11,0.2); color: var(--color-amber); }
-  &-complete { background: rgba(16,185,129,0.2); color: var(--color-handicap); }
+  &-active   { background: rgba(59,130,246,0.2); color: #3b82f6; }
+  &-complete { background: rgba(16,185,129,0.2); color: #10b981; }
 }
 
 // ── Bracket Display ────────────────────────────────────────
@@ -291,7 +294,7 @@ input, select, textarea {
   &:last-child { border-bottom: none; }
 
   &.winner {
-    background: rgba(245,158,11,0.12);
+    background: rgba(var(--color-amber-rgb), 0.12);
     color: var(--color-winner);
     font-weight: 600;
   }

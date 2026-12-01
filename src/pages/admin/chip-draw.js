@@ -218,7 +218,7 @@ export default function AdminChipDraw() {
                     key={pos}
                     className={`chip-slot ${isTaken ? "taken" : "open"}`}
                     onClick={() => !isTaken && handleSlotClick(pos)}
-                    style={isSelected ? { borderColor: "var(--color-amber)", background: "rgba(245,158,11,0.15)", color: "var(--color-amber)" } : {}}
+                    style={isSelected ? { borderColor: "var(--color-amber)", background: "rgba(var(--color-amber-rgb), 0.15)", color: "var(--color-amber)" } : {}}
                   >
                     <span className="chip-pos">{pos}</span>
                     {entry && <span className="chip-name">{entry.bowler_name}</span>}

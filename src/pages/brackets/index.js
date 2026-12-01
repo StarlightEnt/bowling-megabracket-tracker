@@ -77,7 +77,7 @@ export default function BracketsPage() {
 
       {scratch.length > 0 && (
         <section style={{ marginBottom: "2rem" }}>
-          <h2 style={{ fontFamily: "var(--font-display)", fontSize: "1rem", letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--color-scratch)", marginBottom: "1rem" }}>
+          <h2 style={{ fontFamily: "var(--font-display)", fontSize: "1rem", letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--badge-scratch)", marginBottom: "1rem" }}>
             Scratch MegaBrackets
           </h2>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "1rem" }}>
@@ -88,7 +88,7 @@ export default function BracketsPage() {
 
       {handicap.length > 0 && (
         <section>
-          <h2 style={{ fontFamily: "var(--font-display)", fontSize: "1rem", letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--color-handicap)", marginBottom: "1rem" }}>
+          <h2 style={{ fontFamily: "var(--font-display)", fontSize: "1rem", letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--badge-handicap)", marginBottom: "1rem" }}>
             Handicap MegaBrackets
           </h2>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "1rem" }}>

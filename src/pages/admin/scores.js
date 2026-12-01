@@ -281,7 +281,7 @@ export default function AdminScores() {
                   style={{
                     padding: "0.6rem",
                     borderRadius: "var(--radius)",
-                    background: gameNumber === game ? "rgba(245,158,11,0.12)" : "var(--color-surface-2)",
+                    background: gameNumber === game ? "rgba(var(--color-amber-rgb), 0.12)" : "var(--color-surface-2)",
                     border: `1px solid ${gameNumber === game ? "var(--color-amber)" : "var(--color-border)"}`,
                   }}
                 >
