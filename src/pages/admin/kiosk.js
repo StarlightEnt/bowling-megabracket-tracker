@@ -275,7 +275,11 @@ export default function SalesKiosk() {
                 <span className={styles.total} data-testid="total">{money(lines.length * fee)}</span>
                 <button className={`btn btn-outline ${styles.big}`} onClick={cancelSale} disabled={busy}>Cancel sale</button>
               </div>
-              <div className={styles.hint}>{money(fee)} per slot · up to {maxSlots} open to this bowler right now</div>
+              <div className={styles.hint} data-testid="slot-hint">
+                {data && maxSlots === 0
+                  ? "This bowler is already in every open bracket, so there are no slots to sell."
+                  : `${money(fee)} per slot · up to ${maxSlots} open to this bowler right now`}
+              </div>
             </div>
 
             {lines.length > 0 && (
