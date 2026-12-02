@@ -57,6 +57,38 @@ export default function AdminScores() {
     setZeroing(false);
   };
 
+  const [matching, setMatching] = useState(false);
+
+  // Confirms that a name in the file is this roster bowler; the server saves the
+  // score, remembers the spelling for later imports and recalculates the round.
+  const matchName = async (u, bowler) => {
+    if (!confirm(`Use ${u.name}'s score of ${u.score} for ${bowler.name} in Game ${result.gameNumber}?\n\nThis spelling will be matched automatically on later imports.`)) return;
+    setMatching(true);
+    const res = await fetch("/api/admin/match-name", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ game_number: result.gameNumber, name: u.name, score: u.score, bowler_id: bowler.id }),
+    });
+    const data = await res.json();
+    setResult((prev) =>
+      res.ok
+        ? {
+            ...prev,
+            saved: prev.saved + 1,
+            missing: data.missing,
+            unmatched: prev.unmatched.filter((x) => x.name !== u.name),
+            matchedNote: `${u.name} → ${data.bowler.name}: score ${u.score} saved.`,
+            matchError: null,
+          }
+        : { ...prev, matchError: data.error }
+    );
+    setMatching(false);
+    fetch("/api/public/brackets").then((r) => r.json()).then((d) => setBrackets(d.brackets || []));
+  };
+
+  const ignoreName = (u) =>
+    setResult((prev) => ({ ...prev, unmatched: prev.unmatched.filter((x) => x.name !== u.name) }));
+
   const [deleteResult, setDeleteResult] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -175,8 +207,8 @@ export default function AdminScores() {
                   </ul>
                   <div style={{ marginTop: "0.25rem", fontSize: "0.8rem" }}>
                     If a bowler did not bowl, enter 0 (no handicap is added). If their score is
-                    missing or under another name, correct the file or roster and import
-                    Game {result.gameNumber} again before the next game.
+                    under another name, match it below ({result.unmatched?.length ? "see the unmatched names" : "or correct the file and import again"})
+                    before the next game.
                   </div>
                   {result.missing.length > 1 && (
                     <button
@@ -203,14 +235,66 @@ export default function AdminScores() {
                 </div>
               )}
 
+              {result.matchedNote && (
+                <div style={{ marginTop: "0.5rem", fontSize: "0.85rem" }}>{result.matchedNote}</div>
+              )}
+              {result.matchError && (
+                <div className="alert alert-error" role="alert" style={{ marginTop: "0.5rem" }}>
+                  {result.matchError}
+                </div>
+              )}
+
               {result.unmatched?.length > 0 && (
                 <div style={{ marginTop: "0.75rem" }}>
-                  <strong style={{ fontSize: "0.8rem" }}>Unmatched bowlers:</strong>
-                  <ul style={{ margin: "0.25rem 0 0", paddingLeft: "1.2rem", fontSize: "0.8rem" }}>
-                    {result.unmatched.map((u, i) => (
-                      <li key={i}>{u.name} — {u.reason}</li>
-                    ))}
-                  </ul>
+                  <strong style={{ fontSize: "0.85rem" }}>
+                    {result.unmatched.length} name{result.unmatched.length === 1 ? "" : "s"} in the file did not match the roster
+                  </strong>
+                  {result.unmatched.map((u) => (
+                    <div key={u.name} style={{ margin: "0.5rem 0", padding: "0.5rem 0.6rem", border: "1px solid var(--color-border)", borderRadius: "var(--radius)", fontSize: "0.85rem" }}>
+                      <div>
+                        <strong>{u.name}</strong> — score {u.score}
+                        <span style={{ color: "var(--color-text-muted)" }}> · {u.reason}</span>
+                      </div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", marginTop: "0.4rem", alignItems: "center" }}>
+                        {u.suggestions?.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            disabled={matching}
+                            onClick={() => matchName(u, s)}
+                          >
+                            {s.name} ({s.confidence}{s.missing ? ", no score yet" : ""})
+                          </button>
+                        ))}
+                        {result.missing?.length > 0 && (
+                          <select
+                            aria-label={`Match ${u.name} to a bowler still missing a score`}
+                            value=""
+                            disabled={matching}
+                            style={{ width: "auto", maxWidth: "14rem", padding: "0.3rem 0.5rem", fontSize: "0.8rem" }}
+                            onChange={(e) => {
+                              const bowler = result.missing.find((m) => String(m.id) === e.target.value);
+                              if (bowler) matchName(u, bowler);
+                            }}
+                          >
+                            <option value="">Match to a bowler with no score…</option>
+                            {result.missing.map((m) => (
+                              <option key={m.id} value={m.id}>{m.name}</option>
+                            ))}
+                          </select>
+                        )}
+                        <button type="button" className="btn btn-outline btn-sm" disabled={matching} onClick={() => ignoreName(u)}>
+                          Ignore
+                        </button>
+                      </div>
+                      {!u.suggestions?.length && (
+                        <div style={{ marginTop: "0.3rem", color: "var(--color-text-muted)" }}>
+                          No close roster name. Ignore it if this bowler is not in the tournament.
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

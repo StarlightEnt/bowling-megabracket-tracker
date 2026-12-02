@@ -7,6 +7,8 @@
  * Extra columns are ignored.
  */
 
+import { nameKey } from "./nameMatch.js";
+
 const REQUIRED_COLUMNS = ["Bowler name", "Scratch", "Game number"];
 
 export const validateColumns = (headers) => {
@@ -27,7 +29,7 @@ export const pivotRowsByBowler = (rows) => {
   for (const row of rows) {
     const name = (row["Bowler name"] || "").trim();
     if (!name) continue;
-    const key = name.toLowerCase();
+    const key = nameKey(name);
     if (!bowlers.has(key)) {
       bowlers.set(key, {
         name,
@@ -48,13 +50,17 @@ export const pivotRowsByBowler = (rows) => {
  * Returns { matched, unmatched }.
  *
  * matched: [{ bowlerId, name, gameNumber, rawScore }]
- * unmatched: [{ name, reason }]
+ * unmatched: [{ name, reason, score }]
+ *
+ * Names match when they agree apart from capitals, accents, punctuation and
+ * "Last, First" order, or when an admin has already confirmed the file's spelling
+ * (`aliases`: normalized file name -> bowler id).
  */
-export const matchBowlers = (bowlerMap, dbBowlers, gameNumber) => {
+export const matchBowlers = (bowlerMap, dbBowlers, gameNumber, aliases = new Map()) => {
   // Build a name index from the DB
   const nameIndex = new Map();
   for (const b of dbBowlers) {
-    const key = b.name.toLowerCase().trim();
+    const key = nameKey(b.name);
     if (!nameIndex.has(key)) nameIndex.set(key, []);
     nameIndex.get(key).push(b);
   }
@@ -66,13 +72,16 @@ export const matchBowlers = (bowlerMap, dbBowlers, gameNumber) => {
     const score = csvBowler.scores[gameNumber];
     if (score === undefined) continue; // this bowler has no score for this game
 
-    const candidates = nameIndex.get(key) || [];
+    let candidates = nameIndex.get(key) || [];
+    if (candidates.length === 0 && aliases.has(key)) {
+      candidates = dbBowlers.filter((b) => b.id === aliases.get(key));
+    }
     if (candidates.length === 0) {
-      unmatched.push({ name: csvBowler.name, reason: "Name not found in roster" });
+      unmatched.push({ name: csvBowler.name, reason: "Name not found in roster", score });
       continue;
     }
     if (candidates.length > 1) {
-      unmatched.push({ name: csvBowler.name, reason: "Multiple bowlers with this name" });
+      unmatched.push({ name: csvBowler.name, reason: "Multiple bowlers with this name", score });
       continue;
     }
     matched.push({

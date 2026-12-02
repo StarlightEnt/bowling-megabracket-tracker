@@ -9,6 +9,7 @@ import {
   matchBowlers,
 } from "../../../utils/importScoresCsv.js";
 import { computeBracketResults } from "../../../utils/bracketResults.js";
+import { suggestMatches } from "../../../utils/nameMatch.js";
 
 export const config = { api: { bodyParser: false } };
 
@@ -50,7 +51,11 @@ export default async function handler(req, res) {
     "SELECT id, name FROM bowlers ORDER BY name"
   );
 
-  const { matched, unmatched } = matchBowlers(bowlerMap, dbBowlers, gameNumber);
+  // Spellings an admin confirmed on an earlier import
+  const { rows: aliasRows } = await query("SELECT alias_key, bowler_id FROM name_aliases");
+  const aliases = new Map(aliasRows.map((a) => [a.alias_key, a.bowler_id]));
+
+  const { matched, unmatched } = matchBowlers(bowlerMap, dbBowlers, gameNumber, aliases);
 
   // Save scores (upsert — later import wins)
   let saved = 0;
@@ -80,9 +85,20 @@ export default async function handler(req, res) {
   // Recompute bracket results for this game
   const missing = await computeBracketResults(gameNumber);
 
+  // For names that did not match, suggest the closest roster names. A bowler who
+  // is still missing a score is the likeliest owner, so those rank first. Nothing
+  // is applied until an admin confirms it (match-name.js).
+  const stillMissing = new Set(missing.map((m) => m.id));
+  const matchedIds = new Set(matched.map((m) => m.bowlerId));
+  const open = dbBowlers.filter((b) => !matchedIds.has(b.id));
+  const withSuggestions = unmatched.map((u) => ({
+    ...u,
+    suggestions: suggestMatches(u.name, open, { preferred: stillMissing }),
+  }));
+
   return res.status(200).json({
     saved,
-    unmatched,
+    unmatched: withSuggestions,
     missing,
     gameNumber,
   });
