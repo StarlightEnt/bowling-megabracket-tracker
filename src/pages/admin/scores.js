@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import Layout from "../../components/Layout/Layout";
 import { adminPageProps } from "../../utils/adminAuth.js";
 import ScoreReview from "../../components/ScoreReview/ScoreReview.js";
+import NameMatches from "../../components/NameMatches/NameMatches.js";
 
 export default function AdminScores() {
   const [gameNumber, setGameNumber] = useState(1);
@@ -293,6 +294,8 @@ export default function AdminScores() {
             </div>
           )}
         </div>
+
+        <NameMatches refreshKey={result?.reviewKey || 0} />
       </div>
     </Layout>
   );
