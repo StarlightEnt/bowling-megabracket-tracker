@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import Layout from "../../components/Layout/Layout";
 import { adminPageProps } from "../../utils/adminAuth.js";
+import ScoreReview from "../../components/ScoreReview/ScoreReview.js";
 
 export default function AdminScores() {
   const [gameNumber, setGameNumber] = useState(1);
@@ -34,60 +35,22 @@ export default function AdminScores() {
     fetch("/api/public/brackets").then((r) => r.json()).then((d) => setBrackets(d.brackets || []));
   };
 
-  const [zeroing, setZeroing] = useState(false);
-
-  const enterZeros = async (bowlers) => {
-    const who = bowlers.length === 1 ? bowlers[0].name : `${bowlers.length} bowlers`;
-    const unmatchedNote = result.unmatched?.length
-      ? "\n\nSome names in the file did not match the roster. Check that this score is not listed under a different spelling."
-      : "";
-    if (!confirm(`Enter 0 for ${who} in Game ${result.gameNumber}?${unmatchedNote}`)) return;
-    setZeroing(true);
-    const res = await fetch("/api/admin/zero-scores", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ game_number: result.gameNumber, bowler_ids: bowlers.map((b) => b.id) }),
-    });
-    const data = await res.json();
-    setResult((prev) =>
-      res.ok
-        ? { ...prev, missing: data.missing, zeroed: (prev.zeroed || 0) + data.saved, zeroError: null }
-        : { ...prev, zeroError: data.error }
-    );
-    setZeroing(false);
-  };
-
-  const [matching, setMatching] = useState(false);
-
-  // Confirms that a name in the file is this roster bowler; the server saves the
-  // score, remembers the spelling for later imports and recalculates the round.
-  const matchName = async (u, bowler) => {
-    if (!confirm(`Use ${u.name}'s score of ${u.score} for ${bowler.name} in Game ${result.gameNumber}?\n\nThis spelling will be matched automatically on later imports.`)) return;
-    setMatching(true);
-    const res = await fetch("/api/admin/match-name", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ game_number: result.gameNumber, name: u.name, score: u.score, bowler_id: bowler.id }),
-    });
-    const data = await res.json();
-    setResult((prev) =>
-      res.ok
-        ? {
-            ...prev,
-            saved: prev.saved + 1,
-            missing: data.missing,
-            unmatched: prev.unmatched.filter((x) => x.name !== u.name),
-            matchedNote: `${u.name} → ${data.bowler.name}: score ${u.score} saved.`,
-            matchError: null,
-          }
-        : { ...prev, matchError: data.error }
-    );
-    setMatching(false);
+  // Called after the admin's choices are applied: update the totals and drop
+  // the names that are settled (matched or ignored) from the list
+  const applied = (data, settledNames) => {
+    setResult((prev) => ({
+      ...prev,
+      saved: prev.saved + data.matched,
+      missing: data.missing,
+      unmatched: prev.unmatched.filter((u) => !settledNames.includes(u.name)),
+      summary: [
+        data.matched && `${data.matched} name${data.matched === 1 ? "" : "s"} matched`,
+        data.zeroed && `${data.zeroed} zero${data.zeroed === 1 ? "" : "s"} entered`,
+      ].filter(Boolean).join(" · "),
+      reviewKey: (prev.reviewKey || 0) + 1,
+    }));
     fetch("/api/public/brackets").then((r) => r.json()).then((d) => setBrackets(d.brackets || []));
   };
-
-  const ignoreName = (u) =>
-    setResult((prev) => ({ ...prev, unmatched: prev.unmatched.filter((x) => x.name !== u.name) }));
 
   const [deleteResult, setDeleteResult] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -183,119 +146,18 @@ export default function AdminScores() {
                 result.error
               )}
 
-              {result.missing?.length > 0 && (
-                <div className="alert alert-error" role="alert" style={{ marginTop: "0.75rem" }}>
-                  <strong style={{ fontSize: "0.85rem" }}>
-                    ⚠ Warning: {result.missing.length} bowler{result.missing.length === 1 ? "" : "s"} still
-                    in a bracket had no Game {result.gameNumber} score
-                  </strong>
-                  <ul style={{ margin: "0.25rem 0 0", paddingLeft: "1.2rem", fontSize: "0.8rem", maxHeight: "12rem", overflowY: "auto" }}>
-                    {result.missing.map((m) => (
-                      <li key={m.id} style={{ marginBottom: "0.3rem" }}>
-                        {m.name} ({m.brackets.join(", ")}){" "}
-                        <button
-                          type="button"
-                          className="btn btn-outline"
-                          style={{ padding: "0.1rem 0.5rem", fontSize: "0.7rem", marginLeft: "0.4rem" }}
-                          disabled={zeroing}
-                          onClick={() => enterZeros([m])}
-                        >
-                          Enter 0
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                  <div style={{ marginTop: "0.25rem", fontSize: "0.8rem" }}>
-                    If a bowler did not bowl, enter 0 (no handicap is added). If their score is
-                    under another name, match it below ({result.unmatched?.length ? "see the unmatched names" : "or correct the file and import again"})
-                    before the next game.
-                  </div>
-                  {result.missing.length > 1 && (
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      style={{ marginTop: "0.5rem", width: "100%" }}
-                      disabled={zeroing}
-                      onClick={() => enterZeros(result.missing)}
-                    >
-                      Enter 0 for all {result.missing.length}
-                    </button>
-                  )}
-                </div>
+              {result.summary && (
+                <div style={{ marginTop: "0.5rem", fontSize: "0.85rem" }}>✓ {result.summary}</div>
               )}
 
-              {result.zeroed > 0 && (
-                <div style={{ marginTop: "0.5rem", fontSize: "0.85rem" }}>
-                  Zero entered for {result.zeroed} bowler{result.zeroed === 1 ? "" : "s"}.
-                </div>
-              )}
-              {result.zeroError && (
-                <div className="alert alert-error" role="alert" style={{ marginTop: "0.5rem" }}>
-                  {result.zeroError}
-                </div>
-              )}
-
-              {result.matchedNote && (
-                <div style={{ marginTop: "0.5rem", fontSize: "0.85rem" }}>{result.matchedNote}</div>
-              )}
-              {result.matchError && (
-                <div className="alert alert-error" role="alert" style={{ marginTop: "0.5rem" }}>
-                  {result.matchError}
-                </div>
-              )}
-
-              {result.unmatched?.length > 0 && (
-                <div style={{ marginTop: "0.75rem" }}>
-                  <strong style={{ fontSize: "0.85rem" }}>
-                    {result.unmatched.length} name{result.unmatched.length === 1 ? "" : "s"} in the file did not match the roster
-                  </strong>
-                  {result.unmatched.map((u) => (
-                    <div key={u.name} style={{ margin: "0.5rem 0", padding: "0.5rem 0.6rem", border: "1px solid var(--color-border)", borderRadius: "var(--radius)", fontSize: "0.85rem" }}>
-                      <div>
-                        <strong>{u.name}</strong> — score {u.score}
-                        <span style={{ color: "var(--color-text-muted)" }}> · {u.reason}</span>
-                      </div>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", marginTop: "0.4rem", alignItems: "center" }}>
-                        {u.suggestions?.map((s) => (
-                          <button
-                            key={s.id}
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            disabled={matching}
-                            onClick={() => matchName(u, s)}
-                          >
-                            {s.name} ({s.confidence}{s.missing ? ", no score yet" : ""})
-                          </button>
-                        ))}
-                        {result.missing?.length > 0 && (
-                          <select
-                            aria-label={`Match ${u.name} to a bowler still missing a score`}
-                            value=""
-                            disabled={matching}
-                            style={{ width: "auto", maxWidth: "14rem", padding: "0.3rem 0.5rem", fontSize: "0.8rem" }}
-                            onChange={(e) => {
-                              const bowler = result.missing.find((m) => String(m.id) === e.target.value);
-                              if (bowler) matchName(u, bowler);
-                            }}
-                          >
-                            <option value="">Match to a bowler with no score…</option>
-                            {result.missing.map((m) => (
-                              <option key={m.id} value={m.id}>{m.name}</option>
-                            ))}
-                          </select>
-                        )}
-                        <button type="button" className="btn btn-outline btn-sm" disabled={matching} onClick={() => ignoreName(u)}>
-                          Ignore
-                        </button>
-                      </div>
-                      {!u.suggestions?.length && (
-                        <div style={{ marginTop: "0.3rem", color: "var(--color-text-muted)" }}>
-                          No close roster name. Ignore it if this bowler is not in the tournament.
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
+              {result.ok && (result.missing?.length > 0 || result.unmatched?.length > 0) && (
+                <ScoreReview
+                  key={result.reviewKey || 0}
+                  gameNumber={result.gameNumber}
+                  unmatched={result.unmatched || []}
+                  missing={result.missing || []}
+                  onApplied={applied}
+                />
               )}
             </div>
           )}
